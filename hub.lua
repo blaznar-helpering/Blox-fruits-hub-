@@ -68,6 +68,15 @@ task.wait(1.5)
 loadGui:Destroy()
 local gui = Instance.new("ScreenGui", CoreGui)
 gui.Name = "UniversalHub"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true
+local trackedConnections = {}
+local function trackConnection(signal, callback)
+    local connection = signal.Connect(callback)
+    table.insert(trackedConnections, connection)
+    return connection
+end
+local originalMouseIconEnabled = UIS.MouseIconEnabled
+local originalMouseBehavior = UIS.MouseBehavior
+local isMinimized = false
 local main = Instance.new("Frame", gui)
 local mainSize = Config.Mode == "Mobile" and UDim2.new(0, 340, 0, 260) or UDim2.new(0, 500, 0, 300)
 local sideWidth = Config.Mode == "Mobile" and 95 or 120
@@ -99,7 +108,7 @@ local settingsBtn = makeHeaderBtn("⚙️", -118, T.Text)
 local lockBtn = makeHeaderBtn("🔓", -88, T.Text)
 local minBtn  = makeHeaderBtn("—", -58, T.Text)
 local closeBtn = makeHeaderBtn("✕", -28, Color3.fromRGB(255, 115, 115))
-closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
+trackConnection(closeBtn.MouseButton1Click, function() gui:Destroy() end)
 
 local sidebar = Instance.new("Frame", main)
 sidebar.Size = UDim2.new(0, sideWidth, 1, -40); sidebar.Position = UDim2.new(0, 0, 0, 40)
@@ -121,7 +130,7 @@ local function createTab(id, name)
     page.ScrollBarThickness = 3; page.Visible = false; page.CanvasSize = UDim2.new(0,0,0,0); page.AutomaticCanvasSize = Enum.AutomaticSize.Y
     local pageLayout = Instance.new("UIListLayout", page); pageLayout.Padding = UDim.new(0, 6)
     pages[id] = page
-    btn.MouseButton1Click:Connect(function()
+    trackConnection(btn.MouseButton1Click, function()
         for _, p in pairs(pages) do p.Visible = false end
         page.Visible = true
     end)
@@ -134,7 +143,7 @@ shieldBtn.Size = UDim2.new(1, -10, 0, 30); shieldBtn.BackgroundColor3 = T.Button
 shieldBtn.Text = "SUN SHIELD: OFF"; shieldBtn.TextColor3 = Color3.new(1,1,1); shieldBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", shieldBtn).CornerRadius = UDim.new(0, 6)
 local isShielded, shieldPart = false, nil
-shieldBtn.MouseButton1Click:Connect(function()
+trackConnection(shieldBtn.MouseButton1Click, function()
     isShielded = not isShielded
     if isShielded then
         shieldBtn.Text = "SUN SHIELD: ON"; shieldBtn.BackgroundColor3 = T.ButtonOn
@@ -145,7 +154,7 @@ shieldBtn.MouseButton1Click:Connect(function()
         if shieldPart then shieldPart:Destroy(); shieldPart = nil end
     end
 end)
-RunService.Heartbeat:Connect(function()
+trackConnection(RunService.Heartbeat, function()
     if isShielded and shieldPart and LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
         shieldPart.CFrame = LP.Character.HumanoidRootPart.CFrame * CFrame.new(0, 8, 0)
     end
@@ -155,7 +164,7 @@ local instaKillBtn = Instance.new("TextButton", drPage)
 instaKillBtn.Size = UDim2.new(1, -10, 0, 30); instaKillBtn.BackgroundColor3 = T.Button
 instaKillBtn.Text = "MAX DAMAGE (INSTA-KILL)"; instaKillBtn.TextColor3 = Color3.new(1,1,1); instaKillBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", instaKillBtn).CornerRadius = UDim.new(0, 6)
-instaKillBtn.MouseButton1Click:Connect(function()
+trackConnection(instaKillBtn.MouseButton1Click, function()
     local targets = {}
     if LP.Character then for _, v in pairs(LP.Character:GetDescendants()) do table.insert(targets, v) end end
     if LP:FindFirstChild("Backpack") then for _, v in pairs(LP.Backpack:GetDescendants()) do table.insert(targets, v) end end
@@ -175,12 +184,12 @@ aimBtn.Size = UDim2.new(1, -10, 0, 30); aimBtn.BackgroundColor3 = T.Button
 aimBtn.Text = "SNAP AIMBOT: OFF"; aimBtn.TextColor3 = Color3.new(1,1,1); aimBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", aimBtn).CornerRadius = UDim.new(0, 6)
 local isAiming = false
-aimBtn.MouseButton1Click:Connect(function()
+trackConnection(aimBtn.MouseButton1Click, function()
     isAiming = not isAiming
     if isAiming then aimBtn.Text = "SNAP AIMBOT: ON"; aimBtn.BackgroundColor3 = T.ButtonOn
     else aimBtn.Text = "SNAP AIMBOT: OFF"; aimBtn.BackgroundColor3 = T.Button end
 end)
-RunService.RenderStepped:Connect(function()
+trackConnection(RunService.RenderStepped, function()
     if not isAiming or not LP.Character then return end
     local cam = Workspace.CurrentCamera
     local center = Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)
@@ -207,7 +216,7 @@ espBtn.Text = "PLAYER ESP: OFF"; espBtn.TextColor3 = Color3.new(1,1,1); espBtn.F
 Instance.new("UICorner", espBtn).CornerRadius = UDim.new(0, 6)
 local isEsp = false
 local highlights = {}
-espBtn.MouseButton1Click:Connect(function()
+trackConnection(espBtn.MouseButton1Click, function()
     isEsp = not isEsp
     if isEsp then espBtn.Text = "PLAYER ESP: ON"; espBtn.BackgroundColor3 = T.ButtonOn
     else espBtn.Text = "PLAYER ESP: OFF"; espBtn.BackgroundColor3 = T.Button
@@ -215,8 +224,14 @@ espBtn.MouseButton1Click:Connect(function()
         highlights = {}
     end
 end)
-RunService.Heartbeat:Connect(function()
+trackConnection(RunService.Heartbeat, function()
     if not isEsp then return end
+    for character, highlight in pairs(highlights) do
+        if not character.Parent then
+            if highlight then highlight:Destroy() end
+            highlights[character] = nil
+        end
+    end
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= LP and plr.Character and not highlights[plr.Character] then
             local hl = Instance.new("Highlight", plr.Character)
@@ -234,32 +249,66 @@ Instance.new("UICorner", flyBtn).CornerRadius = UDim.new(0, 6)
 local isFlying, flyPart, bodyPos, bodyGyro = false, nil, nil, nil
 local currentSpeed = 3
 local goingUp, goingDown = false, false
-flyBtn.MouseButton1Click:Connect(function()
-    isFlying = not isFlying
+
+local function stopFly()
+    isFlying = false
+    goingUp, goingDown = false, false
+    if flyPart then flyPart:Destroy(); flyPart = nil end
+    if bodyPos then bodyPos:Destroy(); bodyPos = nil end
+    if bodyGyro then bodyGyro:Destroy(); bodyGyro = nil end
+    flyBtn.Text = "PLATFORM FLY: OFF"
+    flyBtn.BackgroundColor3 = T.Button
+end
+
+trackConnection(flyBtn.MouseButton1Click, function()
     if isFlying then
-        flyBtn.Text = "PLATFORM FLY: ON"; flyBtn.BackgroundColor3 = T.ButtonOn
-        flyPart = Instance.new("Part", Workspace)
-        flyPart.Size = Vector3.new(8, 1, 8); flyPart.Transparency = 0.5; flyPart.Color = Color3.fromRGB(100, 100, 255)
-        flyPart.Anchored = true; flyPart.CanCollide = false
-        if LP.Character then
-            flyPart.CFrame = LP.Character.HumanoidRootPart.CFrame * CFrame.new(0, -3, 0)
-            bodyPos = Instance.new("BodyPosition", LP.Character.HumanoidRootPart)
-            bodyPos.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-            bodyPos.P = 10000; bodyPos.D = 500; bodyPos.Position = LP.Character.HumanoidRootPart.Position
-            bodyGyro = Instance.new("BodyGyro", LP.Character.HumanoidRootPart)
-            bodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
-            bodyGyro.P = 3000; bodyGyro.D = 500; bodyGyro.CFrame = LP.Character.HumanoidRootPart.CFrame
-        end
-    else
-        flyBtn.Text = "PLATFORM FLY: OFF"; flyBtn.BackgroundColor3 = T.Button
-        if flyPart then flyPart:Destroy() end; if bodyPos then bodyPos:Destroy() end; if bodyGyro then bodyGyro:Destroy() end
+        stopFly()
+        return
     end
+    local character = LP.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root then
+        stopFly()
+        return
+    end
+    isFlying = true
+    flyBtn.Text = "PLATFORM FLY: ON"
+    flyBtn.BackgroundColor3 = T.ButtonOn
+    flyPart = Instance.new("Part")
+    flyPart.Name = "UniversalHubFlyPlatform"
+    flyPart.Size = Vector3.new(8, 1, 8)
+    flyPart.Transparency = 0.5
+    flyPart.Color = Color3.fromRGB(100, 100, 255)
+    flyPart.Anchored = true
+    flyPart.CanCollide = false
+    flyPart.CFrame = root.CFrame * CFrame.new(0, -3, 0)
+    flyPart.Parent = Workspace
+    bodyPos = Instance.new("BodyPosition")
+    bodyPos.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+    bodyPos.P = 10000
+    bodyPos.D = 500
+    bodyPos.Position = root.Position
+    bodyPos.Parent = root
+    bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+    bodyGyro.P = 3000
+    bodyGyro.D = 500
+    bodyGyro.CFrame = root.CFrame
+    bodyGyro.Parent = root
 end)
 
 local speedBox = Instance.new("TextBox", flyPage)
 speedBox.Size = UDim2.new(1, -10, 0, 26); speedBox.BackgroundColor3 = T.Header
 speedBox.Text = "Speed: 3"; speedBox.TextColor3 = T.Text
+speedBox.ClearTextOnFocus = false
 Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 6)
+trackConnection(speedBox.FocusLost, function()
+    local entered = tonumber(speedBox.Text:match("[%d%.]+"))
+    if entered and entered == entered and entered > 0 then
+        currentSpeed = math.clamp(entered, 1, 100)
+    end
+    speedBox.Text = "Speed: " .. tostring(currentSpeed)
+end)
 
 local upBtn = Instance.new("TextButton", flyPage)
 upBtn.Size = UDim2.new(0.5, -8, 0, 30); upBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
@@ -272,22 +321,35 @@ downBtn.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
 downBtn.Text = "DOWN"; downBtn.TextColor3 = Color3.new(1,1,1); downBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", downBtn).CornerRadius = UDim.new(0, 6)
 
-upBtn.MouseButton1Down:Connect(function() goingUp = true end)
-upBtn.MouseButton1Up:Connect(function() goingUp = false end)
-upBtn.MouseLeave:Connect(function() goingUp = false end)
-downBtn.MouseButton1Down:Connect(function() goingDown = true end)
-downBtn.MouseButton1Up:Connect(function() goingDown = false end)
-downBtn.MouseLeave:Connect(function() goingDown = false end)
+trackConnection(upBtn.MouseButton1Down, function() goingUp = true end)
+trackConnection(upBtn.MouseButton1Up, function() goingUp = false end)
+trackConnection(upBtn.MouseLeave, function() goingUp = false end)
+trackConnection(downBtn.MouseButton1Down, function() goingDown = true end)
+trackConnection(downBtn.MouseButton1Up, function() goingDown = false end)
+trackConnection(downBtn.MouseLeave, function() goingDown = false end)
 
-RunService.Heartbeat:Connect(function()
-    if isFlying and flyPart and LP.Character and bodyPos then
-        local cam = Workspace.CurrentCamera
-        local moveDir = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z).Unit
-        if LP.Character.Humanoid.MoveDirection.Magnitude > 0 then flyPart.CFrame = flyPart.CFrame + (moveDir * currentSpeed * 0.1) end
-        if goingUp then flyPart.CFrame = flyPart.CFrame + Vector3.new(0, currentSpeed * 0.5, 0)
-        elseif goingDown then flyPart.CFrame = flyPart.CFrame - Vector3.new(0, currentSpeed * 0.5, 0) end
-        bodyPos.Position = flyPart.Position + Vector3.new(0, 3, 0)
-        bodyGyro.CFrame = CFrame.new(LP.Character.HumanoidRootPart.Position, LP.Character.HumanoidRootPart.Position + moveDir)
+trackConnection(RunService.Heartbeat, function()
+    if not isFlying or not flyPart or not bodyPos then return end
+    local character = LP.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local cam = Workspace.CurrentCamera
+    if not root or not humanoid or not cam or not bodyPos.Parent then return end
+    local look = cam.CFrame.LookVector
+    local flatLook = Vector3.new(look.X, 0, look.Z)
+    local moveDir = flatLook.Magnitude > 0.001 and flatLook.Unit or Vector3.zero
+    if humanoid.MoveDirection.Magnitude > 0 and moveDir.Magnitude > 0 then
+        flyPart.CFrame = flyPart.CFrame + moveDir * currentSpeed * 0.1
+    end
+    if goingUp then
+        flyPart.CFrame = flyPart.CFrame + Vector3.new(0, currentSpeed * 0.5, 0)
+    elseif goingDown then
+        flyPart.CFrame = flyPart.CFrame - Vector3.new(0, currentSpeed * 0.5, 0)
+    end
+    bodyPos.Position = flyPart.Position + Vector3.new(0, 3, 0)
+    if bodyGyro and bodyGyro.Parent then
+        local facing = moveDir.Magnitude > 0 and moveDir or root.CFrame.LookVector
+        bodyGyro.CFrame = CFrame.new(root.Position, root.Position + facing)
     end
 end)
 
@@ -297,7 +359,7 @@ local flingBtn = Instance.new("TextButton", ftapPage)
 flingBtn.Size = UDim2.new(1, -10, 0, 30); flingBtn.BackgroundColor3 = T.Button
 flingBtn.Text = "FLING ALL PLAYERS"; flingBtn.TextColor3 = Color3.new(1,1,1); flingBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", flingBtn).CornerRadius = UDim.new(0, 6)
-flingBtn.MouseButton1Click:Connect(function()
+trackConnection(flingBtn.MouseButton1Click, function()
     flingBtn.Text = "FLINGING..."
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= LP and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
@@ -321,7 +383,7 @@ local farmBtn = Instance.new("TextButton", hoodPage)
 farmBtn.Size = UDim2.new(1, -10, 0, 30); farmBtn.BackgroundColor3 = T.Button
 farmBtn.Text = "AUTO FARM CASH: OFF"; farmBtn.TextColor3 = Color3.new(1,1,1); farmBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", farmBtn).CornerRadius = UDim.new(0, 6)
-farmBtn.MouseButton1Click:Connect(function()
+trackConnection(farmBtn.MouseButton1Click, function()
     farmBtn.Text = "AUTO FARM CASH: ON"; farmBtn.BackgroundColor3 = T.ButtonOn
 end)
 
@@ -331,53 +393,146 @@ local modeBtn = Instance.new("TextButton", settingsPage)
 modeBtn.Size = UDim2.new(1, -10, 0, 30); modeBtn.BackgroundColor3 = T.Button
 modeBtn.Text = "Mode: " .. Config.Mode; modeBtn.TextColor3 = Color3.new(1,1,1); modeBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", modeBtn).CornerRadius = UDim.new(0, 6)
-modeBtn.MouseButton1Click:Connect(function()
-    Config.Mode = Config.Mode == "Mobile" and "PC" or "Mobile"
-    saveConfig(); modeBtn.Text = "Mode: " .. Config.Mode
-end)
 
 local themeBtn = Instance.new("TextButton", settingsPage)
 themeBtn.Size = UDim2.new(1, -10, 0, 30); themeBtn.BackgroundColor3 = T.Button
 themeBtn.Text = "Theme: " .. Config.Theme; themeBtn.TextColor3 = Color3.new(1,1,1); themeBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", themeBtn).CornerRadius = UDim.new(0, 6)
-themeBtn.MouseButton1Click:Connect(function()
+
+local function applyTheme()
+    T = Themes[Config.Theme] or Themes.Brown
+    main.BackgroundColor3 = T.Main
+    header.BackgroundColor3 = T.Header
+    sidebar.BackgroundColor3 = T.Sidebar
+    ms.Color = T.Stroke
+    title.TextColor3 = T.Text
+    for _, obj in ipairs(gui:GetDescendants()) do
+        if obj:IsA("TextButton") then
+            if obj.Parent == header then
+                if obj == lockBtn and obj.Text == "🔒" then
+                    obj.BackgroundColor3 = Color3.fromRGB(100, 30, 30)
+                end
+                if obj ~= closeBtn then obj.TextColor3 = T.Text end
+            elseif obj == upBtn then
+                obj.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+            elseif obj == downBtn then
+                obj.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+            else
+                obj.BackgroundColor3 = string.find(obj.Text, ": ON", 1, true) and T.ButtonOn or T.Button
+                obj.TextColor3 = Color3.new(1, 1, 1)
+            end
+        elseif obj:IsA("TextBox") then
+            obj.BackgroundColor3 = T.Header
+            obj.TextColor3 = T.Text
+        elseif obj:IsA("TextLabel") then
+            obj.TextColor3 = T.Text
+        end
+    end
+    modeBtn.Text = "Mode: " .. Config.Mode
+    themeBtn.Text = "Theme: " .. Config.Theme
+end
+
+local function applyMode()
+    mainSize = Config.Mode == "Mobile" and UDim2.new(0, 340, 0, 260) or UDim2.new(0, 500, 0, 300)
+    sideWidth = Config.Mode == "Mobile" and 95 or 120
+    main.Size = isMinimized and UDim2.new(0, mainSize.X.Offset, 0, 40) or mainSize
+    main.Position = UDim2.new(0.5, -mainSize.X.Offset / 2, 0.5, -mainSize.Y.Offset / 2)
+    sidebar.Size = UDim2.new(0, sideWidth, 1, -40)
+    content.Size = UDim2.new(1, -(sideWidth + 5), 1, -45)
+    content.Position = UDim2.new(0, sideWidth, 0, 42)
+    for _, child in ipairs(sidebar:GetChildren()) do
+        if child:IsA("TextButton") then
+            child.Size = UDim2.new(0, sideWidth - 10, 0, 28)
+        end
+    end
+    pcall(function()
+        if Config.Mode == "PC" then
+            UIS.MouseIconEnabled = true
+            UIS.MouseBehavior = Enum.MouseBehavior.Default
+        else
+            UIS.MouseIconEnabled = originalMouseIconEnabled
+            UIS.MouseBehavior = originalMouseBehavior
+        end
+    end)
+    modeBtn.Text = "Mode: " .. Config.Mode
+end
+
+trackConnection(modeBtn.MouseButton1Click, function()
+    Config.Mode = Config.Mode == "Mobile" and "PC" or "Mobile"
+    saveConfig()
+    applyMode()
+end)
+
+trackConnection(themeBtn.MouseButton1Click, function()
     if Config.Theme == "Brown" then Config.Theme = "Purple"
     elseif Config.Theme == "Purple" then Config.Theme = "Blue"
     else Config.Theme = "Brown" end
-    saveConfig(); themeBtn.Text = "Theme: " .. Config.Theme
+    saveConfig()
+    applyTheme()
 end)
+
+applyTheme()
+applyMode()
 
 -- Default Tab
 pages["dr"].Visible = true
 
 -- DRAGGING & MINIMIZE
 local isLocked = false
-lockBtn.MouseButton1Click:Connect(function()
+trackConnection(lockBtn.MouseButton1Click, function()
     isLocked = not isLocked
     lockBtn.Text = isLocked and "🔒" or "🔓"
     lockBtn.BackgroundColor3 = isLocked and Color3.fromRGB(100, 30, 30) or Color3.fromRGB(40, 40, 40)
 end)
 
 local dragging, dragStart, startPos
-title.InputBegan:Connect(function(input)
+trackConnection(title.InputBegan, function(input)
     if isLocked then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         dragging = true; dragStart = input.Position; startPos = main.Position
     end
 end)
-UIS.InputEnded:Connect(function(input)
+trackConnection(UIS.InputEnded, function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
 end)
-UIS.InputChanged:Connect(function(input)
+trackConnection(UIS.InputChanged, function(input)
     if dragging and not isLocked and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
         local delta = input.Position - dragStart
         main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
     end
 end)
 
-minBtn.MouseButton1Click:Connect(function()
-    main.Visible = not main.Visible
-    minBtn.Text = main.Visible and "—" or "+"
+trackConnection(minBtn.MouseButton1Click, function()
+    isMinimized = not isMinimized
+    sidebar.Visible = not isMinimized
+    content.Visible = not isMinimized
+    main.Size = isMinimized and UDim2.new(0, mainSize.X.Offset, 0, 40) or mainSize
+    minBtn.Text = isMinimized and "+" or "—"
+end)
+
+trackConnection(settingsBtn.MouseButton1Click, function()
+    for _, page in pairs(pages) do page.Visible = false end
+    settingsPage.Visible = true
+end)
+
+trackConnection(LP.CharacterAdded, function()
+    if isFlying then stopFly() end
+end)
+
+trackConnection(gui.Destroying, function()
+    for _, connection in ipairs(trackedConnections) do
+        if connection.Connected then connection:Disconnect() end
+    end
+    if shieldPart then shieldPart:Destroy(); shieldPart = nil end
+    stopFly()
+    for _, highlight in pairs(highlights) do
+        if highlight then highlight:Destroy() end
+    end
+    highlights = {}
+    pcall(function()
+        UIS.MouseIconEnabled = originalMouseIconEnabled
+        UIS.MouseBehavior = originalMouseBehavior
+    end)
 end)
 
 -- Animate Border Pulse
