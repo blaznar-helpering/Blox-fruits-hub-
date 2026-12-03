@@ -352,6 +352,7 @@ local modeBtn = Instance.new("TextButton", settingsPage)
 modeBtn.Size = UDim2.new(1, -10, 0, 30); modeBtn.BackgroundColor3 = T.Button
 modeBtn.Text = "Mode: " .. Config.Mode; modeBtn.TextColor3 = Color3.new(1,1,1); modeBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", modeBtn).CornerRadius = UDim.new(0, 6)
+local minimized = false
 local function applyMode()
     mainSize = Config.Mode == "Mobile" and UDim2.new(0, 340, 0, 260) or UDim2.new(0, 500, 0, 300)
     sideWidth = Config.Mode == "Mobile" and 95 or 120
@@ -369,6 +370,7 @@ local function applyMode()
     end)
     modeBtn.Text = "Mode: " .. Config.Mode
 end
+applyMode()
 modeBtn.MouseButton1Click:Connect(function()
     Config.Mode = Config.Mode == "Mobile" and "PC" or "Mobile"
     saveConfig()
@@ -406,6 +408,7 @@ local function applyTheme()
     themeBtn.BackgroundColor3 = T.Button
     themeBtn.Text = "Theme: " .. Config.Theme
 end
+applyTheme()
 themeBtn.MouseButton1Click:Connect(function()
     if Config.Theme == "Brown" then Config.Theme = "Purple"
     elseif Config.Theme == "Purple" then Config.Theme = "Blue"
@@ -416,8 +419,10 @@ end)
 -- CLIENT-SIDE VISUAL PERFORMANCE MODES
 local Lighting = game:GetService("Lighting")
 local visualMode = "Off"
+local originalGlobalShadows = Lighting.GlobalShadows
 local savedEffects, savedParts = {}, {}
 local function restoreVisuals()
+    Lighting.GlobalShadows = originalGlobalShadows
     for obj, old in pairs(savedEffects) do
         if obj and obj.Parent then pcall(function() obj.Enabled = old end) end
     end
@@ -501,7 +506,6 @@ UIS.InputChanged:Connect(function(input)
     end
 end)
 
-local minimized = false
 local function setMinimized(value)
     minimized = value
     sidebar.Visible = not value
