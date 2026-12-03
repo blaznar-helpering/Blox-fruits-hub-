@@ -70,7 +70,7 @@ local gui = Instance.new("ScreenGui", CoreGui)
 gui.Name = "UniversalHub"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true
 local trackedConnections = {}
 local function trackConnection(signal, callback)
-    local connection = signal.Connect(callback)
+    local connection = signal:Connect(callback)
     table.insert(trackedConnections, connection)
     return connection
 end
