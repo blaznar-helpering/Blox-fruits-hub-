@@ -258,8 +258,19 @@ end)
 
 local speedBox = Instance.new("TextBox", flyPage)
 speedBox.Size = UDim2.new(1, -10, 0, 26); speedBox.BackgroundColor3 = T.Header
-speedBox.Text = "Speed: 3"; speedBox.TextColor3 = T.Text
+speedBox.Text = "3"; speedBox.PlaceholderText = "Fly speed (1-100)"
+speedBox.TextColor3 = T.Text
+speedBox.ClearTextOnFocus = false
 Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 6)
+speedBox.FocusLost:Connect(function()
+    local value = tonumber(speedBox.Text)
+    if value then
+        currentSpeed = math.clamp(value, 1, 100)
+        speedBox.Text = tostring(currentSpeed)
+    else
+        speedBox.Text = tostring(currentSpeed)
+    end
+end)
 
 local upBtn = Instance.new("TextButton", flyPage)
 upBtn.Size = UDim2.new(0.5, -8, 0, 30); upBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
@@ -282,8 +293,14 @@ downBtn.MouseLeave:Connect(function() goingDown = false end)
 RunService.Heartbeat:Connect(function()
     if isFlying and flyPart and LP.Character and bodyPos then
         local cam = Workspace.CurrentCamera
-        local moveDir = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z).Unit
-        if LP.Character.Humanoid.MoveDirection.Magnitude > 0 then flyPart.CFrame = flyPart.CFrame + (moveDir * currentSpeed * 0.1) end
+        local root = LP.Character:FindFirstChild("HumanoidRootPart")
+        local humanoid = LP.Character:FindFirstChildOfClass("Humanoid")
+        if not cam or not root or not humanoid or not bodyGyro then return end
+        local flatLook = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+        local moveDir = flatLook.Magnitude > 0.001 and flatLook.Unit or Vector3.zero
+        if humanoid.MoveDirection.Magnitude > 0 and moveDir.Magnitude > 0 then
+            flyPart.CFrame = flyPart.CFrame + (moveDir * currentSpeed * 0.1)
+        end
         if goingUp then flyPart.CFrame = flyPart.CFrame + Vector3.new(0, currentSpeed * 0.5, 0)
         elseif goingDown then flyPart.CFrame = flyPart.CFrame - Vector3.new(0, currentSpeed * 0.5, 0) end
         bodyPos.Position = flyPart.Position + Vector3.new(0, 3, 0)
@@ -327,25 +344,134 @@ end)
 
 -- SETTINGS TAB
 local settingsPage = createTab("settings", "⚙️ Settings")
+settingsBtn.MouseButton1Click:Connect(function()
+    for _, page in pairs(pages) do page.Visible = false end
+    settingsPage.Visible = true
+end)
 local modeBtn = Instance.new("TextButton", settingsPage)
 modeBtn.Size = UDim2.new(1, -10, 0, 30); modeBtn.BackgroundColor3 = T.Button
 modeBtn.Text = "Mode: " .. Config.Mode; modeBtn.TextColor3 = Color3.new(1,1,1); modeBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", modeBtn).CornerRadius = UDim.new(0, 6)
+local function applyMode()
+    mainSize = Config.Mode == "Mobile" and UDim2.new(0, 340, 0, 260) or UDim2.new(0, 500, 0, 300)
+    sideWidth = Config.Mode == "Mobile" and 95 or 120
+    main.Size = minimized and UDim2.new(0, mainSize.X.Offset, 0, 40) or mainSize
+    if not minimized then main.Position = UDim2.new(0.5, -mainSize.X.Offset/2, 0.5, -mainSize.Y.Offset/2) end
+    sidebar.Size = UDim2.new(0, sideWidth, 1, -40)
+    content.Size = UDim2.new(1, -(sideWidth + 5), 1, -45)
+    content.Position = UDim2.new(0, sideWidth, 0, 42)
+    for _, child in ipairs(sidebar:GetChildren()) do
+        if child:IsA("TextButton") then child.Size = UDim2.new(0, sideWidth - 10, 0, 28) end
+    end
+    pcall(function()
+        UIS.MouseIconEnabled = Config.Mode == "PC"
+        if Config.Mode == "PC" then UIS.MouseBehavior = Enum.MouseBehavior.Default end
+    end)
+    modeBtn.Text = "Mode: " .. Config.Mode
+end
 modeBtn.MouseButton1Click:Connect(function()
     Config.Mode = Config.Mode == "Mobile" and "PC" or "Mobile"
-    saveConfig(); modeBtn.Text = "Mode: " .. Config.Mode
+    saveConfig()
+    applyMode()
 end)
 
 local themeBtn = Instance.new("TextButton", settingsPage)
 themeBtn.Size = UDim2.new(1, -10, 0, 30); themeBtn.BackgroundColor3 = T.Button
 themeBtn.Text = "Theme: " .. Config.Theme; themeBtn.TextColor3 = Color3.new(1,1,1); themeBtn.Font = Enum.Font.GothamBold
 Instance.new("UICorner", themeBtn).CornerRadius = UDim.new(0, 6)
+local function applyTheme()
+    T = Themes[Config.Theme] or Themes.Brown
+    main.BackgroundColor3 = T.Main
+    header.BackgroundColor3 = T.Header
+    sidebar.BackgroundColor3 = T.Sidebar
+    ms.Color = T.Stroke
+    title.TextColor3 = T.Text
+    for _, obj in ipairs(gui:GetDescendants()) do
+        if obj:IsA("TextButton") then
+            if obj == lockBtn or obj == minBtn or obj == closeBtn then
+                -- Keep header controls distinct.
+            elseif obj.Text:find(": ON", 1, true) then
+                obj.BackgroundColor3 = T.ButtonOn
+            elseif obj ~= upBtn and obj ~= downBtn then
+                obj.BackgroundColor3 = T.Button
+            end
+        elseif obj:IsA("TextBox") then
+            obj.BackgroundColor3 = T.Header
+            obj.TextColor3 = T.Text
+        elseif obj:IsA("TextLabel") then
+            obj.TextColor3 = T.Text
+        end
+    end
+    modeBtn.BackgroundColor3 = T.Button
+    themeBtn.BackgroundColor3 = T.Button
+    themeBtn.Text = "Theme: " .. Config.Theme
+end
 themeBtn.MouseButton1Click:Connect(function()
     if Config.Theme == "Brown" then Config.Theme = "Purple"
     elseif Config.Theme == "Purple" then Config.Theme = "Blue"
     else Config.Theme = "Brown" end
-    saveConfig(); themeBtn.Text = "Theme: " .. Config.Theme
+    saveConfig()
+    applyTheme()
 end)
+-- CLIENT-SIDE VISUAL PERFORMANCE MODES
+local Lighting = game:GetService("Lighting")
+local visualMode = "Off"
+local savedEffects, savedParts = {}, {}
+local function restoreVisuals()
+    for obj, old in pairs(savedEffects) do
+        if obj and obj.Parent then pcall(function() obj.Enabled = old end) end
+    end
+    for obj, old in pairs(savedParts) do
+        if obj and obj.Parent then
+            pcall(function()
+                if old.CastShadow ~= nil then obj.CastShadow = old.CastShadow end
+                if old.Material ~= nil then obj.Material = old.Material end
+                if old.Transparency ~= nil then obj.Transparency = old.Transparency end
+            end)
+        end
+    end
+    table.clear(savedEffects); table.clear(savedParts)
+end
+local function applyVisualMode(mode)
+    restoreVisuals()
+    visualMode = mode
+    if mode == "Off" then return end
+    for _, obj in ipairs(Lighting:GetDescendants()) do
+        if obj:IsA("PostEffect") then
+            savedEffects[obj] = obj.Enabled
+            obj.Enabled = false
+        end
+    end
+    Lighting.GlobalShadows = false
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            savedParts[obj] = {CastShadow = obj.CastShadow}
+            obj.CastShadow = false
+            if mode == "Low Graphics" then
+                savedParts[obj].Material = obj.Material
+                obj.Material = Enum.Material.SmoothPlastic
+            end
+        elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+            savedEffects[obj] = obj.Enabled
+            obj.Enabled = false
+        elseif mode == "Low Graphics" and (obj:IsA("Decal") or obj:IsA("Texture")) then
+            savedParts[obj] = {Transparency = obj.Transparency}
+            obj.Transparency = 1
+        end
+    end
+end
+local fpsBtn = Instance.new("TextButton", settingsPage)
+fpsBtn.Size = UDim2.new(1, -10, 0, 30); fpsBtn.BackgroundColor3 = T.Button
+fpsBtn.Text = "FPS MODE: OFF"; fpsBtn.TextColor3 = Color3.new(1,1,1)
+fpsBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", fpsBtn).CornerRadius = UDim.new(0, 6)
+fpsBtn.MouseButton1Click:Connect(function()
+    local nextMode = visualMode == "Off" and "Performance" or (visualMode == "Performance" and "Low Graphics" or "Off")
+    applyVisualMode(nextMode)
+    fpsBtn.Text = "FPS MODE: " .. string.upper(nextMode)
+    fpsBtn.BackgroundColor3 = nextMode == "Off" and T.Button or T.ButtonOn
+end)
+
 
 -- Default Tab
 pages["dr"].Visible = true
@@ -375,9 +501,16 @@ UIS.InputChanged:Connect(function(input)
     end
 end)
 
+local minimized = false
+local function setMinimized(value)
+    minimized = value
+    sidebar.Visible = not value
+    content.Visible = not value
+    main.Size = value and UDim2.new(0, mainSize.X.Offset, 0, 40) or mainSize
+    minBtn.Text = value and "+" or "—"
+end
 minBtn.MouseButton1Click:Connect(function()
-    main.Visible = not main.Visible
-    minBtn.Text = main.Visible and "—" or "+"
+    setMinimized(not minimized)
 end)
 
 -- Animate Border Pulse
