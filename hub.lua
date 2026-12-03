@@ -68,6 +68,9 @@ task.wait(1.5)
 loadGui:Destroy()
 local gui = Instance.new("ScreenGui", CoreGui)
 gui.Name = "UniversalHub"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true
+-- Keep the hub above other interface layers, including the pill-shaped overlay.
+gui.DisplayOrder = 1000000
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
 local main = Instance.new("Frame", gui)
 local mainSize = Config.Mode == "Mobile" and UDim2.new(0, 340, 0, 260) or UDim2.new(0, 500, 0, 300)
 local sideWidth = Config.Mode == "Mobile" and 95 or 120
@@ -79,18 +82,19 @@ Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 local ms = Instance.new("UIStroke", main); ms.Color = T.Stroke; ms.Thickness = 2
 
 local header = Instance.new("Frame", main)
-header.Size = UDim2.new(1, 0, 0, 40); header.BackgroundColor3 = T.Header; header.BorderSizePixel = 0; header.ZIndex = 5
+header.Size = UDim2.new(1, 0, 0, 40); header.BackgroundColor3 = T.Header; header.BorderSizePixel = 0; header.ZIndex = 10000
 Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
 local title = Instance.new("TextLabel", header)
 title.Size = UDim2.new(1, -170, 1, 0); title.Position = UDim2.new(0, 14, 0, 0)
-title.BackgroundTransparency = 1; title.Text = "⚡ UNIVERSAL HUB"; title.TextColor3 = T.Text; title.Font = Enum.Font.Code; title.TextSize = 14; title.ZIndex = 6
+title.BackgroundTransparency = 1; title.Text = "⚡ UNIVERSAL HUB"; title.TextColor3 = T.Text; title.Font = Enum.Font.Code; title.TextSize = 14; title.ZIndex = 10001
 title.TextXAlignment = Enum.TextXAlignment.Left
 
 local function makeHeaderBtn(text, posX, color)
     local btn = Instance.new("TextButton", header)
     btn.Size = UDim2.new(0, 26, 0, 26); btn.Position = UDim2.new(1, posX, 0, 7)
     btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40); btn.Text = text; btn.TextColor3 = color
-    btn.Font = Enum.Font.GothamBold; btn.TextSize = 13; btn.ZIndex = 10; btn.Visible = true
+    btn.Font = Enum.Font.GothamBold; btn.TextSize = 13; btn.ZIndex = 10002; btn.Visible = true
+    btn.Active = true; btn.Selectable = true
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
     return btn
 end
